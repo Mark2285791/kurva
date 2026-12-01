@@ -62,16 +62,28 @@ QPushButton {
          </property>
          <layout class="QVBoxLayout" name="verticalLayout_2">
           <item>
-           <widget class="QLabel" name="lblNormTemp">
-            <property name="text">
-             <string>Норма температуры: 2.0-8.0</string>
+           <widget class="QSpinBox" name="sbTempNorm">
+            <property name="suffix">
+             <string>C</string>
+            </property>
+            <property name="minimum">
+             <number>-10</number>
+            </property>
+            <property name="maximum">
+             <number>50</number>
+            </property>
+            <property name="value">
+             <number>0</number>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="QLabel" name="lblNormHum">
-            <property name="text">
-             <string>Норма влажности: 40-60%</string>
+           <widget class="QSpinBox" name="sbHumNorm">
+            <property name="suffix">
+             <string>%</string>
+            </property>
+            <property name="maximum">
+             <number>100</number>
             </property>
            </widget>
           </item>
@@ -158,6 +170,13 @@ QPushButton {
         <widget class="QPushButton" name="btnTest">
          <property name="text">
           <string>Проверка сигнализации</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="txtHistory">
+         <property name="text">
+          <string>Показать все нарушения </string>
          </property>
         </widget>
        </item>
