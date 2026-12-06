@@ -1,7 +1,10 @@
 import sys
-from PySide6.QtWidgets import QApplication
+import random
+from datetime import datetime
+from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtCore import QFile
+from PySide6.QtCore import QFile, QTimer
+import bd
 
 app = QApplication(sys.argv)
 
@@ -11,6 +14,106 @@ file.open(QFile.ReadOnly)
 
 window = loader.load(file)
 file.close()
+
+bd.create()
+
+window.groupBox_4.setTitle("Хранение лекарств")
+window.sbTempNorm.setValue(25)
+window.sbHumNorm.setValue(60)
+
+temp = 22.0
+hum = 55
+cooling = False
+bad = 0
+bad_id = None
+reason = ""
+test = 0
+
+
+def now():
+    return datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+
+
+def set_cooling(on, mode):
+    global cooling
+    cooling = on
+    bd.add_cooling("вкл" if on else "выкл", mode, now())
+    window.statusBar().showMessage("Охлаждение " + ("включено" if on else "выключено") + " (" + mode + ")")
+
+
+def tick():
+    global temp, hum, bad, bad_id, reason, test
+
+    if cooling:
+        temp -= random.uniform(0.2, 0.6)
+    else:
+        temp += random.uniform(-0.3, 0.5)
+    hum = max(35, min(80, hum + random.randint(-2, 2)))
+    rid = bd.add_reading(round(temp, 1), hum, now())
+
+    window.lcdTemp.display(round(temp, 1))
+    window.lcdHum.display(hum)
+
+    t_max = window.sbTempNorm.value()
+    h_max = window.sbHumNorm.value()
+
+    if window.btnCooling.isChecked():
+        if not cooling:
+            set_cooling(True, "ручной")
+    elif temp > t_max and not cooling:
+        set_cooling(True, "авто")
+    elif temp < t_max - 2 and cooling:
+        set_cooling(False, "авто")
+
+    if temp > t_max or hum > h_max:
+        if bad == 0:
+            bad_id = rid
+            reason = "температура" if temp > t_max else "влажность"
+        bad += 1
+        status = "Статус: НАРУШЕНИЕ (" + reason + ")"
+        color = "color: red; font-weight: bold;"
+    else:
+        if bad > 0:
+            bd.add_violation(bad_id, reason, bad, now())
+        bad = 0
+        status = "Статус: норма"
+        color = "color: green; font-weight: bold;"
+
+    if test > 0:
+        test -= 1
+    else:
+        window.lblStatus_2.setText(status)
+        window.lblStatus_2.setStyleSheet(color)
+
+    window.lblTime.setText(f"Нарушение: {bad // 3600:02}:{bad % 3600 // 60:02}:{bad % 60:02}")
+
+def check_alarm():
+    global test
+    test = 3
+    QApplication.beep()
+    window.lblStatus_2.setText("Статус: проверка сигнализации")
+    window.lblStatus_2.setStyleSheet("color: orange; font-weight: bold;")
+
+
+def cooling_button():
+    if not window.btnCooling.isChecked() and cooling:
+        set_cooling(False, "ручной")
+
+
+def history():
+    text = f"Всего нарушений: {bd.count_violations()}\n"
+    text += f"Общее время: {bd.violations_time() // 60} мин\n\n"
+    for time, why, sec, t, h in bd.last_violations():
+        text += f"{time}  {why}  {sec} сек  ({t}°C, {h}%)\n"
+    QMessageBox.information(window, "Нарушения", text)
+
+window.btnTest.clicked.connect(check_alarm)
+window.btnCooling.clicked.connect(cooling_button)
+window.txtHistory.clicked.connect(history)
+
+timer = QTimer()
+timer.timeout.connect(tick)
+timer.start(1000)
 
 window.show()
 
