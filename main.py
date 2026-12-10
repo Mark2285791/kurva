@@ -1,17 +1,16 @@
 import sys
-import random
 from datetime import datetime
 from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtCore import QFile, QTimer
 import bd
+import serial_comm
 
 app = QApplication(sys.argv)
 
 loader = QUiLoader()
 file = QFile("untitled.ui")
 file.open(QFile.ReadOnly)
-
 window = loader.load(file)
 file.close()
 
@@ -21,8 +20,10 @@ window.groupBox_4.setTitle("Хранение лекарств")
 window.sbTempNorm.setValue(25)
 window.sbHumNorm.setValue(60)
 
+arduino = serial_comm.ArduinoConnection(port='COM3', baudrate=9600)
+
 temp = 22.0
-hum = 55
+hum = 55.0
 cooling = False
 bad = 0
 bad_id = None
@@ -38,19 +39,19 @@ def set_cooling(on, mode):
     global cooling
     cooling = on
     bd.add_cooling("вкл" if on else "выкл", mode, now())
+    arduino.send_command("COOL_ON" if on else "COOL_OFF")
     window.statusBar().showMessage("Охлаждение " + ("включено" if on else "выключено") + " (" + mode + ")")
 
 
 def tick():
     global temp, hum, bad, bad_id, reason, test
 
-    if cooling:
-        temp -= random.uniform(0.2, 0.6)
-    else:
-        temp += random.uniform(-0.3, 0.5)
-    hum = max(35, min(80, hum + random.randint(-2, 2)))
-    rid = bd.add_reading(round(temp, 1), hum, now())
+    new_temp, new_hum = arduino.read_data()
+    if new_temp is not None and new_hum is not None:
+        temp = new_temp
+        hum = new_hum
 
+    rid = bd.add_reading(round(temp, 1), hum, now())
     window.lcdTemp.display(round(temp, 1))
     window.lcdHum.display(hum)
 
@@ -69,6 +70,7 @@ def tick():
         if bad == 0:
             bad_id = rid
             reason = "температура" if temp > t_max else "влажность"
+            arduino.send_command("ALARM")
         bad += 1
         status = "Статус: НАРУШЕНИЕ (" + reason + ")"
         color = "color: red; font-weight: bold;"
@@ -76,6 +78,7 @@ def tick():
         if bad > 0:
             bd.add_violation(bad_id, reason, bad, now())
         bad = 0
+        arduino.send_command("OK")
         status = "Статус: норма"
         color = "color: green; font-weight: bold;"
 
@@ -87,10 +90,12 @@ def tick():
 
     window.lblTime.setText(f"Нарушение: {bad // 3600:02}:{bad % 3600 // 60:02}:{bad % 60:02}")
 
+
 def check_alarm():
     global test
     test = 3
     QApplication.beep()
+    arduino.send_command("TEST")
     window.lblStatus_2.setText("Статус: проверка сигнализации")
     window.lblStatus_2.setStyleSheet("color: orange; font-weight: bold;")
 
@@ -107,14 +112,15 @@ def history():
         text += f"{time}  {why}  {sec} сек  ({t}°C, {h}%)\n"
     QMessageBox.information(window, "Нарушения", text)
 
+
 window.btnTest.clicked.connect(check_alarm)
 window.btnCooling.clicked.connect(cooling_button)
 window.txtHistory.clicked.connect(history)
 
 timer = QTimer()
 timer.timeout.connect(tick)
-timer.start(1000)
+timer.start(2000)
 
 window.show()
-
+app.aboutToQuit.connect(arduino.close)
 sys.exit(app.exec())
