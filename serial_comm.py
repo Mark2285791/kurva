@@ -4,7 +4,7 @@ import time
 
 
 class ArduinoConnection:
-    def __init__(self, port='COM3', baudrate=9600):
+    def __init__(self, port='COM4', baudrate=9600):
         self.port = port
         self.baudrate = baudrate
         self.ser = None

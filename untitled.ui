@@ -157,12 +157,9 @@ QPushButton {
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="btnCooling">
+        <widget class="QPushButton" name="btnMute">
          <property name="text">
-          <string>Принудительное охлаждение </string>
-         </property>
-         <property name="checkable">
-          <bool>true</bool>
+          <string>Выключить зуммер</string>
          </property>
         </widget>
        </item>

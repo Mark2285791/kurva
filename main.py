@@ -20,7 +20,7 @@ window.groupBox_4.setTitle("Хранение лекарств")
 window.sbTempNorm.setValue(25)
 window.sbHumNorm.setValue(60)
 
-arduino = serial_comm.ArduinoConnection(port='COM3', baudrate=9600)
+arduino = serial_comm.ArduinoConnection(port='COM4', baudrate=9600)
 
 temp = 22.0
 hum = 55.0
@@ -58,10 +58,7 @@ def tick():
     t_max = window.sbTempNorm.value()
     h_max = window.sbHumNorm.value()
 
-    if window.btnCooling.isChecked():
-        if not cooling:
-            set_cooling(True, "ручной")
-    elif temp > t_max and not cooling:
+    if temp > t_max and not cooling:
         set_cooling(True, "авто")
     elif temp < t_max - 2 and cooling:
         set_cooling(False, "авто")
@@ -100,9 +97,12 @@ def check_alarm():
     window.lblStatus_2.setStyleSheet("color: orange; font-weight: bold;")
 
 
-def cooling_button():
-    if not window.btnCooling.isChecked() and cooling:
-        set_cooling(False, "ручной")
+def mute_buzzer():
+    if bad > 0:
+        arduino.send_command("MUTE")
+        window.statusBar().showMessage("Зуммер выключен, нарушение продолжается")
+    else:
+        window.statusBar().showMessage("Нарушений нет, зуммер не работает")
 
 
 def history():
@@ -114,7 +114,7 @@ def history():
 
 
 window.btnTest.clicked.connect(check_alarm)
-window.btnCooling.clicked.connect(cooling_button)
+window.btnMute.clicked.connect(mute_buzzer)
 window.txtHistory.clicked.connect(history)
 
 timer = QTimer()
